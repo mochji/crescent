@@ -81,7 +81,7 @@ static void dis_instr(unsigned pc, crs_instr i) {
         /* AsBx */
         case OP_LODI:
             u0 = (unsigned)instr_A(i);
-            printf("%u %u", u0, (int)instr_sBx(i));
+            printf("%u %d", u0, (int)instr_sBx(i));
             break;
 
         /* ABC */

@@ -25,8 +25,8 @@ DEBUG    = oksurewhynot
 # ============================
 
 SRC      = src
-TOOLS    = tools
 BUILD    = build
+TOOLS    = $(SRC)/tools
 TYPES    = $(SRC)/types
 CORE     = $(SRC)/core
 COMPILER = $(SRC)/compiler

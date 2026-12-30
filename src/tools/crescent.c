@@ -50,7 +50,7 @@ char REPL_buffer[512];
 
 static char* REPL_readline(char* prompt) {
     printf(prompt);
-    fgets(REPL_buffer, 512, stdin);
+    return fgets(REPL_buffer, 512, stdin);
 }
 
 #endif /* !CRS_USE_READLINE */
