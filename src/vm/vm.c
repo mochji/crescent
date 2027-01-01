@@ -136,8 +136,7 @@ int crsV_execute(crs_Thread* thread, crs_Function* func) {
     crs_instr*   pc    = func->code;
 
     for (;;) {
-        frame->i.v.pc = pc;
-        crs_instr i   = *pc++;
+        crs_instr i = *pc++;
 
         switch (instr_opcode(i)) {
             case OP_MOV: {

@@ -29,24 +29,11 @@ typedef struct crs_Jump {
 
 #define CALL_VM 1
 
-#define call_isvm(r) ((r)->flags & CALL_VM)
-#define call_hasdebug(r) \
-    (((r)->flags & CALL_VM) && ((r)->i.v.f->flags & FUNC_DEBUG))
-
 typedef struct crs_Frame {
     struct crs_Frame* previous;
     crs_Object*       base;
     int               top;
     crs_byte          flags;
-    union {
-        struct {
-            crs_Function* f;
-            crs_instr*    pc; /* last/currently executing instruction */
-        } v;
-        struct {
-            crs_CFunction* f;
-        } c;
-    } i;
 } crs_Frame;
 
 struct crs_Thread {
@@ -80,10 +67,6 @@ typedef struct crs_State {
         crs_GCHeader*  grayAgain; /* to be traversed atomically */
         crs_GCHeader** sweep;
     } gc;
-    struct {
-        crs_WarnFunc* warnF;
-        void*         warnD;
-    } debug;
     crs_String*    mtKeys[MT_COUNT];
     crs_Table*     mt[CRS_TYPECOUNT];
     crs_String*    strings[CRS_STRCACHE_SIZE][CRS_STRCACHE_BUCKETS];

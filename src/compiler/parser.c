@@ -16,7 +16,6 @@
 #include "core/state.h"
 #include "core/call.h"
 #include "core/gc.h"
-#include "core/debug.h"
 #include "core/buffer.h"
 #include "core/format.h"
 #include "compiler/lexer.h"
@@ -935,11 +934,6 @@ static crs_Function* mainFunc(Lexer* lexer, Parser* parser) {
     crs_Function* func = crsI_newChunk(&chunk, thread, parser);
     lexer->chunk       = &chunk;
     crsC_anchor(thread, obj_toheader(func));
-
-    func->flags       |= FUNC_MAIN;
-    func->debug.source = crsS_new(thread, lexer->stream->source);
-    crsG_barrierB(thread, obj_toheader(func),
-        obj_toheader(func->debug.source));
 
     crsI_enter(&chunk, &scope, 0);
     body(lexer);

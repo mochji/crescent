@@ -349,7 +349,7 @@ void crsT_free(crs_Thread* thread, crs_Table* table) {
 }
 
 /* otherwise, we would return NULL for empty keys */
-crs_TNode nilKVP = {.value = {.type = CRS_TYPE_NIL}};
+static crs_TNode nilKVP = {.value = {.type = CRS_TYPE_NIL}};
 
 /* used for lexer string table (both the key and value are needed) */
 crs_TNode* crsT_find(crs_Table* table, crs_Object* key) {

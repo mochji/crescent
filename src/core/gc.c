@@ -19,7 +19,6 @@
 #include "core/object.h"
 #include "core/state.h"
 #include "core/memory.h"
-#include "core/debug.h"
 
 #include "core/gc.h"
 
@@ -92,9 +91,7 @@ static int tryFinalizer(crs_Thread* thread, crs_UData* udata) {
     thread->stack.top += 2;
     gc_setfnz(obj_toheader(udata));
 
-    if (crsM_pcall(thread, 1, 0) != CRS_OK) {
-        crsD_warn(thread, "error in __gc metamethod");
-    }
+    crsM_pcall(thread, 1, 0);
 
     return 1;
 }
@@ -160,23 +157,6 @@ static crs_mem traverse_table(crs_State* state, crs_Table* table) {
     return 2 + table_nodes(table);
 }
 
-static crs_mem traverse_debug(crs_State* state, crs_Function* func) {
-    if (!(func->flags & FUNC_DEBUG)) {
-        return 1;
-    }
-
-    Debug_Var* var = func->debug.vars;
-
-    for (unsigned i = 0; i < func->debug.cV; i++) {
-        mark_object(state, var->name);
-        var++;
-    }
-
-    mark_object(state, func->debug.source);
-
-    return (crs_mem)2 + func->debug.cV;
-}
-
 static crs_mem traverse_func(crs_State* state, crs_Function* func) {
     for (unsigned i = 0; i < func->cC; i++) {
         mark_value(state, &func->consts[i]);
@@ -186,7 +166,7 @@ static crs_mem traverse_func(crs_State* state, crs_Function* func) {
         mark_object(state, func->nested[i]);
     }
 
-    return traverse_debug(state, func) + func->cC + func->cN;
+    return func->cC + func->cN;
 }
 
 static crs_mem traverse_thread(crs_State* state, crs_Thread* thread) {

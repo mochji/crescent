@@ -136,9 +136,6 @@ typedef struct {
     Data          code;
     Data          consts;
     Data          nested;
-    Data          lines; /* debug info */
-    Data          vars;  /* debug info */
-    unsigned      vV;    /* last visible debug variable */
 } Chunk;
 
 #define LIST_NONE UINT_MAX

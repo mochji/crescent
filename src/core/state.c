@@ -73,7 +73,6 @@ crs_Thread* crsE_open(void) {
     }
 
     crsG_init(state);
-    state->debug.warnF = NULL;
     state->memoryError = NULL;
     state->panic       = NULL;
     thread             = &state->thread;

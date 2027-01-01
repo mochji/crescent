@@ -25,7 +25,6 @@
 #include "core/state.h"
 #include "core/memory.h"
 #include "core/call.h"
-#include "core/debug.h"
 #include "core/gc.h"
 #include "compiler/parser.h"
 
@@ -131,16 +130,6 @@ CRS_EXPORT CRS_NORET void crs_error(crs_Thread* thread, int index) {
     }
 
     crsC_throw(thread, CRS_ERROR);
-}
-
-CRS_EXPORT void crs_setWarnF(crs_Thread* thread, crs_WarnFunc* f, void* data) {
-    crs_State* state   = thread->state;
-    state->debug.warnF = f;
-    state->debug.warnD = data;
-}
-
-CRS_EXPORT void crs_warn(crs_Thread* thread, char* msg) {
-    crsD_warn(thread, msg);
 }
 
 /*
@@ -684,6 +673,21 @@ static void* tryLoad(crs_Thread* thread, void* data) {
     return func;
 }
 
+crs_String* crsD_loadError(crs_Thread* thread, crs_Stream* stream) {
+    char* error;
+
+    if (!crsO_toString(&thread->error, &error)) {
+        error = "(error is not a string)";
+    }
+
+    if (stream->line) {
+        return crsF_format(thread, "%s:%d: %s",
+            stream->source, stream->line, error);
+    } else {
+        return crsF_format(thread, "%s: %s", stream->source, error);
+    }
+}
+
 CRS_EXPORT int crs_load(crs_Thread* thread, crs_Reader* reader, void* data,
                                             char* source) {
     crs_Function* func;
@@ -729,106 +733,4 @@ CRS_EXPORT int crs_dump(crs_Thread* thread, int index, crs_Writer* writer,
 
     crsG_check(thread);
     return status;
-}
-
-/*
- * ===========================
- *  debugging
- * ===========================
- */
-
-static crs_Frame* getFrame(crs_Thread* thread, short level) {
-    crs_Frame* frame = thread->stack.frame;
-
-    while (level--) {
-        if (frame->previous == NULL) {
-            break;
-        }
-
-        frame = frame->previous;
-    }
-
-    if (frame->previous == NULL) {
-        return NULL; /* base frame has no function */
-    }
-
-    return frame;
-}
-
-static void getOption(crs_Frame* frame, crs_Debug* debug, char option) {
-    switch (option) {
-        case 's':
-            debug->source = crsD_source(frame, &debug->what);
-            break;
-        case 'n':
-            debug->name = crsD_name(frame, &debug->from);
-            break;
-        case 'p':
-            debug->params = crsD_params(frame);
-            break;
-        case 'l':
-            debug->line = crsD_line(frame);
-            break;
-    }
-}
-
-CRS_EXPORT int crs_debug(crs_Thread* thread, crs_Debug* debug, short level,
-                                             char* options) {
-    crs_Frame* frame   = getFrame(thread, level);
-    int        gotFunc = 0;
-    char       option;
-
-    if (frame == NULL) {
-        return 0;
-    }
-
-    while ((option = *options++)) {
-        if (option == 'f' && !gotFunc) {
-            gotFunc = 1;
-            crsD_func(frame, adjustTop(thread, 1));
-        } else {
-            getOption(frame, debug, option);
-        }
-    }
-
-    return 1;
-}
-
-CRS_EXPORT int crs_getLocal(crs_Thread* thread, short level, int name) {
-    crs_Frame*  frame   = getFrame(thread, level);
-    crs_Object* nameObj = getIndex(thread, name);
-    crs_Object* value   = adjustTop(thread, 1);
-
-    if (frame == NULL) {
-        return 0;
-    }
-
-    crs_Object* var = crsD_getLocal(frame, obj_gets(nameObj));
-
-    if (var == NULL) {
-        return 0;
-    }
-
-    obj_seto(value, var);
-    return 1;
-}
-
-CRS_EXPORT int crs_setLocal(crs_Thread* thread, short level, int name,
-                                                int valueIndex) {
-    crs_Frame*  frame   = getFrame(thread, level);
-    crs_Object* nameObj = getIndex(thread, name);
-    crs_Object* value   = getIndex(thread, valueIndex);
-
-    if (frame == NULL) {
-        return 0;
-    }
-
-    crs_Object* var = crsD_getLocal(frame, obj_gets(nameObj));
-
-    if (var == NULL) {
-        return 0;
-    }
-
-    obj_seto(var, value);
-    return 1;
 }

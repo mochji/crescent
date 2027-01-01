@@ -311,7 +311,6 @@ void crsC_call(crs_Thread* thread, crs_Function* function,
 
     crs_Frame* frame = startCall(thread, function->top, args);
     frame->flags    |= CALL_VM;
-    frame->i.v.f     = function;
 
     /* fill missing args with nil */
     for (int i = args; i < function->args; i++) {
@@ -330,14 +329,7 @@ void crsC_call(crs_Thread* thread, crs_Function* function,
 
 void crsC_callC(crs_Thread* thread, crs_CFunction* function,
                                     int args, int wanted) {
-    startCall(
-        thread,
-        args < CRS_MIN_TOP
-            ? CRS_MIN_TOP
-            : args,
-        args
-    )->i.c.f = function;
-
+    startCall(thread, args < CRS_MIN_TOP ? CRS_MIN_TOP : args, args);
     endCall(thread, function(thread), wanted);
 }
 

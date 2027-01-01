@@ -68,14 +68,19 @@ static int base_error(crs_Thread* thread) {
     return 0;
 }
 
-static int base_newproxy(crs_Thread* thread) {
-    crs_pushUserdata(thread, 0);
+static int base_rawget(crs_Thread* thread) {
+    crs_rawGet(thread, 1, 2);
     return 1;
 }
 
-static void base_warnF(char* msg, void* data) {
-    (void)data;
-    printf("warning: %s\n", msg);
+static int base_rawset(crs_Thread* thread) {
+    crs_rawSet(thread, 1, 2, 3);
+    return 0;
+}
+
+static int base_newproxy(crs_Thread* thread) {
+    crs_pushUserdata(thread, 0);
+    return 1;
 }
 
 int base_openLib(crs_Thread* thread) {
@@ -84,11 +89,11 @@ int base_openLib(crs_Thread* thread) {
         {"getmt", &base_getmt},
         {"setmt", &base_setmt},
         {"error", &base_error},
+        {"rawget", &base_rawget},
+        {"rawset", &base_rawset},
         {"newproxy", &base_newproxy},
         {NULL, NULL}
     };
-
-    crs_setWarnF(thread, &base_warnF, NULL);
 
     crsX_lib(thread, CRS_GLOBALS, lib);
     crs_pushString(thread, CRS_VERSION_STR);

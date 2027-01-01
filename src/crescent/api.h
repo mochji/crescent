@@ -51,8 +51,6 @@ crs_Thread*    crs_open(void);
 void           crs_close(crs_Thread* thread);
 void           crs_setPanic(crs_Thread* thread, crs_CFunction* function);
 CRS_NORET void crs_error(crs_Thread* thread, int index);
-void           crs_setWarnF(crs_Thread* thread, crs_WarnFunc* f, void* data);
-void           crs_warn(crs_Thread* thread, char* msg);
 
 /*
  * ===========================
@@ -183,15 +181,5 @@ void crs_call(crs_Thread* thread, int args, int wanted);
 int  crs_pcall(crs_Thread* thread, int args, int wanted);
 int  crs_load(crs_Thread* thread, crs_Reader* reader, void* data, char* source);
 int  crs_dump(crs_Thread* thread, int index, crs_Writer* writer, void* data);
-
-/*
- * ===========================
- *  debugging
- * ===========================
- */
-
-int crs_debug(crs_Thread* thread, crs_Debug* debug, short level, char* options);
-int crs_getLocal(crs_Thread* thread, short level, int name);
-int crs_setLocal(crs_Thread* thread, short level, int name, int valueIndex);
 
 #endif

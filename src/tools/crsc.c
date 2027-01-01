@@ -174,37 +174,12 @@ static void dis_info(crs_Function* func, crs_instr i, unsigned pc) {
     }
 }
 
-static void dis_var(Debug_Var* var, unsigned i) {
-    char* type = "????";
-
-    switch (var->type) {
-        case DVAR_LOCAL:
-            type = "local";
-            break;
-        case DVAR_GLOBAL:
-            type = "global";
-            break;
-    }
-
-    printf("\t[%u]:\t%s:\t%s\t%u\t%u -> %u\n", i, type, var->name->contents,
-        var->reg, var->start, var->end);
-}
-
 static void dis_func(crs_Function* func) {
     crs_instr*     code   = func->code;
     crs_Object*    consts = func->consts;
     crs_Function** nested = func->nested;
 
-    if (func->flags & FUNC_DEBUG) {
-        printf("%s: (%s) ",
-            func->flags & FUNC_MAIN ? "main" : "function",
-            func->debug.source->contents
-        );
-    } else {
-        printf("%s: ", func->flags & FUNC_MAIN ? "main" : "function");
-    }
-
-    printf("%u params, %u registers: {\n",
+    printf("function: %u params, %u registers: {\n",
         func->args, func->top);
 
     printf("  %u instructions:\n", func->nI);
@@ -221,16 +196,6 @@ static void dis_func(crs_Function* func) {
         printf("\t[%u]:\t", i);
         dis_const(&consts[i]);
         printf("\n");
-    }
-
-    if (func->flags & FUNC_DEBUG) {
-        Debug_Var* vars = func->debug.vars;
-
-        printf("\n  %u variables:\n", func->debug.nV);
-
-        for (unsigned i = 0; i < func->debug.nV; i++) {
-            dis_var(&vars[i], i);
-        }
     }
 
     printf("}\n");

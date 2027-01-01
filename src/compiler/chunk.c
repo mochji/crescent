@@ -140,7 +140,7 @@ void crsI_free(crs_Thread* thread, Parser* parser) {
  */
 
 crs_Function* crsI_newChunk(Chunk* chunk, crs_Thread* thread, Parser* parser) {
-    crs_Function* func = crsK_new(thread, 32, 8, 8, 16);
+    crs_Function* func = crsK_new(thread, 32, 8, 8);
 
     chunk->thread   = thread;
     chunk->parser   = parser;
@@ -149,7 +149,6 @@ crs_Function* crsI_newChunk(Chunk* chunk, crs_Thread* thread, Parser* parser) {
     chunk->locals   = 0;
     chunk->fV       = parser->vars.count;
     chunk->lV       = parser->vars.count;
-    chunk->vV       = LIST_NONE;
     chunk->prevLine = 0;
     chunk->line     = &parser->stream->line;
     chunk->func     = func;
@@ -159,22 +158,15 @@ crs_Function* crsI_newChunk(Chunk* chunk, crs_Thread* thread, Parser* parser) {
         UINT_MAX, sizeof(crs_Object));
     data_init(&chunk->nested, (void**)&func->nested, &func->nN,
         UINT_MAX, sizeof(crs_Function*));
-    data_init(&chunk->lines, (void**)&func->debug.lines, &func->debug.nL,
-        UINT_MAX, sizeof(Debug_Line));
-    data_init(&chunk->vars, (void**)&func->debug.vars, &func->debug.nV,
-        UINT_MAX, sizeof(Debug_Var));
 
     return func;
 }
 
 void crsI_finish(Chunk* chunk) {
-    assert(chunk->vV == LIST_NONE);
     crsI_iABC(chunk, OP_RETURN, 0, 0, 0);
     data_shrink(chunk, &chunk->code);
     data_shrink(chunk, &chunk->consts);
     data_shrink(chunk, &chunk->nested);
-    data_shrink(chunk, &chunk->lines);
-    data_shrink(chunk, &chunk->vars);
 
     crsG_check(chunk->thread);
 }
@@ -183,101 +175,11 @@ unsigned crsI_nested(Chunk* parent, Chunk* chunk) {
     Data*         nested = &parent->nested;
     unsigned      index  = data_check(parent, nested, "nested functions");
     crs_Function* func   = crsI_newChunk(chunk, parent->thread, parent->parser);
-    func->debug.source   = parent->func->debug.source;
 
     parent->func->nested[parent->func->cN++] = func;
     crsG_barrierB(parent->thread,
         obj_toheader(parent->func), obj_toheader(func));
     return index;
-}
-
-/*
- * ===========================
- *  debug info
- * ===========================
- */
-
-/* emit line information for the last instruction */
-static void debug_line(Chunk* chunk, unsigned pc) {
-    crs_Function* func = chunk->func;
-    int           line = *chunk->line;
-
-    if (line > chunk->prevLine) {
-        unsigned    index = data_check(chunk, &chunk->lines, "lines");
-        Debug_Line* info  = &func->debug.lines[index];
-        chunk->prevLine   = line;
-        info->pc          = pc;
-        info->line        = line;
-    }
-}
-
-/* emit information for a variable */
-static void debug_var(Chunk* chunk, crs_String* name, crs_byte reg,
-                                    crs_byte type) {
-    unsigned    index = data_check(chunk, &chunk->vars, "variables");
-    Debug_Info* debug = &chunk->func->debug;
-    Debug_Var*  var   = &debug->vars[index];
-
-    /* value was assigned to register at least before the next instruction */
-    var->name  = name;
-    var->start = crsI_nextPC(chunk);
-    var->end   = chunk->vV;
-    var->reg   = reg;
-    var->type  = type | DVAR_VIS;
-    chunk->vV  = index;
-    debug->cV++;
-}
-
-static void debug_close(Chunk* chunk, Debug_Var* var) {
-    var->end  = crsI_nextPC(chunk);
-    var->type = (crs_byte)bit_reset(var->type, DVAR_VIS);
-}
-
-/*
- * Close a temporary variable now that its register has been freed. Variables
- * are created and closed in the same order that their registers are allocated
- * and freed, so the top visible variable is therefore assigned to the same or a
- * lower register.
- */
-static unsigned debug_closeLast(Chunk* chunk, unsigned reg) {
-    unsigned   next = chunk->vV;
-    Debug_Var* vars = chunk->func->debug.vars;
-    Debug_Var* var;
-
-    if (next == LIST_NONE) {
-        return LIST_NONE;
-    }
-
-    if ((var = &vars[next])->reg == reg) {
-        next = (chunk->vV = var->end);
-        debug_close(chunk, var);
-    }
-
-    return next == LIST_NONE
-        ? LIST_NONE
-        : vars[next].reg;
-}
-
-/* close at most 'count' variables in register list */
-static void debug_closeList(Chunk* chunk, unsigned count) {
-    unsigned reg  = chunk->regs - 1;
-    unsigned last = chunk->regs - count;
-
-    while (reg >= last && reg != LIST_NONE) {
-        reg = debug_closeLast(chunk, reg);
-    }
-}
-
-/* close all local variables before leaving scope. */
-static void debug_leave(Chunk* chunk, Scope* scope) {
-    Debug_Var* vars  = chunk->func->debug.vars;
-    crs_byte   count = scope->nV;
-
-    while (count--) {
-        Debug_Var* var = &vars[chunk->vV];
-        chunk->vV      = var->end;
-        debug_close(chunk, var);
-    }
 }
 
 /*
@@ -308,7 +210,6 @@ void crsI_leave(Chunk* chunk) {
     Scope*  scope    = chunk->scope;
     Scope*  previous = scope->previous;
     chunk->scope     = previous;
-    debug_leave(chunk, scope);
 
     parser->vars.count -= scope->nV;
     chunk->regs        -= scope->nV;
@@ -328,7 +229,6 @@ void crsI_leave(Chunk* chunk) {
 
 unsigned crsI_emit(Chunk* chunk, crs_instr i) {
     unsigned pc = data_check(chunk, &chunk->code, "instructions");
-    debug_line(chunk, pc);
 
     chunk->func->code[pc] = i;
     return pc;
@@ -503,7 +403,7 @@ static crs_byte reg_new(Chunk* chunk, crs_byte count) {
 
 static void reg_free(Chunk* chunk, crs_byte reg) {
     if (reg + 1 == chunk->regs && reg >= chunk->locals) {
-        debug_closeLast(chunk, --chunk->regs);
+        chunk->regs--;
     }
 }
 
@@ -535,7 +435,6 @@ static void reg_free2Exp(Chunk* chunk, Expression* exp1, Expression* exp2) {
 
 static void reg_freeList(Chunk* chunk, Expression* exp) {
     assert(exp->type == EXP_LIST || exp->type == EXP_VLIST);
-    debug_closeList(chunk, exp->value.v);
     chunk->regs -= (crs_byte)exp->value.v;
 }
 
@@ -634,36 +533,6 @@ static void load_int(Chunk* chunk, crs_Integer value, crs_byte reg) {
     crsI_iAsBx(chunk, OP_LODI, reg, magnitude, sign);
 }
 
-static void load_global(Chunk* chunk, crs_String* value, crs_byte reg) {
-    unsigned index = const_str(chunk, value);
-    crsI_iABx(chunk, OP_GETG, reg, index);
-
-    if (reg >= chunk->locals) {
-        /* loaded into new register */
-        debug_var(chunk, value, reg, DVAR_GLOBAL);
-    }
-}
-
-/* FIXME: this is horrendous and a very stupid hack */
-static void load_local(Chunk* chunk, crs_byte local, crs_byte reg) {
-    crsI_iABC(chunk, OP_MOV, reg, local, 0);
-
-    if (reg < chunk->locals) {
-        return;
-    } /* loaded into new register */
-
-    Variable* vars = chunk->parser->vecs.vars;
-
-    for (unsigned i = chunk->lV; i > chunk->fV;) {
-        Variable* var = &vars[--i];
-
-        if (var->reg == local) {
-            debug_var(chunk, var->name, reg, DVAR_LOCAL);
-            break;
-        }
-    }
-}
-
 /* store 'exp' into register 'reg' ('exp' remains the same) */
 crs_byte crsI_store(Chunk* chunk, Expression* exp, crs_byte reg) {
     switch (exp->type) {
@@ -686,10 +555,10 @@ crs_byte crsI_store(Chunk* chunk, Expression* exp, crs_byte reg) {
             load_const(chunk, const_str(chunk, exp->value.s), reg);
             break;
         case EXP_GLOBAL:
-            load_global(chunk, exp->value.s, reg);
+            crsI_iABx(chunk, OP_GETG, reg, const_str(chunk, exp->value.s));
             break;
         case EXP_LOCAL:
-            load_local(chunk, (crs_byte)exp->value.v, reg);
+            crsI_iABC(chunk, OP_MOV, reg, (crs_byte)exp->value.v, 0);
             break;
         case EXP_TEMP:
             crsI_iABC(chunk, OP_MOV, reg, exp->value.v, 0);
@@ -1100,7 +969,7 @@ void crsI_call(Chunk* chunk, Expression* obj, Expression* args, int method) {
 
     if (method) {
         nArgs++; /* 'self' wasn't counted in list */
-        chunk->regs--; /* implicitly passed, so debug info is pointless */
+        chunk->regs--; /* implicitly passed */
     }
 
     /* no return values unless required */
@@ -1174,15 +1043,7 @@ void crsI_local(Chunk* chunk, crs_String* name) {
 }
 
 void crsI_finishDec(Chunk* chunk, unsigned count) {
-    Parser*   parser = chunk->parser;
-    Variable* var    = &parser->vecs.vars[parser->vars.count - count];
-    debug_closeList(chunk, count); /* close temporary variables */
     chunk->lV += count; /* now they've actually been declared */
-
-    while (count--) {
-        debug_var(chunk, var->name, var->reg, DVAR_LOCAL);
-        var++;
-    }
 }
 
 /*

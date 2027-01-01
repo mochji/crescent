@@ -46,7 +46,7 @@ void crsM_init(crs_Thread* thread) {
 
 /*
  * ===========================
- *  netatables & metamethods
+ *  metatables & metamethods
  * ===========================
  */
 
